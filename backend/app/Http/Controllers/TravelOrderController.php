@@ -2,173 +2,113 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\OrderCannotBeCancelledException;
+use App\Exceptions\OrderCannotBeUpdatedException;
+use App\Http\Requests\StoreTravelOrderRequest;
+use App\Http\Requests\UpdateStatusRequest;
+use App\Http\Requests\UpdateTravelOrderRequest;
+use App\Http\Resources\TravelOrderResource;
 use App\Models\TravelOrder;
+use App\Repositories\TravelOrderRepository;
 use App\Services\TravelOrderService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 
 class TravelOrderController extends Controller
 {
-    protected $travelOrderService;
+    public function __construct(
+        protected TravelOrderRepository $repository,
+        protected TravelOrderService $service
+    ) {}
 
-    public function __construct(TravelOrderService $travelOrderService)
+    public function index(Request $request): JsonResponse
     {
-        $this->travelOrderService = $travelOrderService;
-    }
+        $this->authorize('viewAny', TravelOrder::class);
 
-    public function index(Request $request)
-    {
-        $user = auth()->user();
-
-        $query = TravelOrder::query();
-
-        if (!$user->is_admin) {
-            $query->where('user_id', $user->id);
-        }
-
-        if ($request->has('status')) {
-            $query->byStatus($request->status);
-        }
-
-        if ($request->has('destination')) {
-            $query->byDestination($request->destination);
-        }
-
-        if ($request->has('start_date') && $request->has('end_date')) {
-            $query->byDateRange($request->start_date, $request->end_date);
-        }
-
-        $orders = $query->latest()->get();
-
-        return response()->json($orders);
-    }
-
-    public function store(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'requester_name' => 'required|string|max:255',
-            'destination' => 'required|string|max:255',
-            'departure_date' => 'required|date|after_or_equal:today',
-            'return_date' => 'required|date|after:departure_date',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors(), 422);
-        }
-
-        $order = TravelOrder::create([
-            'user_id' => auth()->id(),
-            'requester_name' => $request->requester_name,
+        $filters = [
+            'status' => $request->status,
             'destination' => $request->destination,
-            'departure_date' => $request->departure_date,
-            'return_date' => $request->return_date,
-            'status' => 'solicitado',
-        ]);
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
+        ];
+
+        if (!auth()->user()->is_admin) {
+            $filters['user_id'] = auth()->id();
+        }
+
+        $orders = $this->repository->all($filters);
+
+        return response()->json(TravelOrderResource::collection($orders));
+    }
+
+    public function store(StoreTravelOrderRequest $request): JsonResponse
+    {
+        $this->authorize('create', TravelOrder::class);
+
+        $order = $this->repository->create(array_merge(
+            $request->validated(),
+            [
+                'user_id' => auth()->id(),
+                'status' => 'solicitado',
+            ]
+        ));
 
         return response()->json([
-            'message' => 'Travel order created successfully',
-            'data' => $order
+            'message' => 'Pedido de viagem criado com sucesso',
+            'data' => new TravelOrderResource($order)
         ], 201);
     }
 
-    public function show($id)
+    public function show(TravelOrder $travelOrder): JsonResponse
     {
-        $user = auth()->user();
+        $this->authorize('view', $travelOrder);
 
-        $query = TravelOrder::query();
-        if (!$user->is_admin) {
-            $query->where('user_id', $user->id);
-        }
-
-        $order = $query->findOrFail($id);
-
-        return response()->json($order);
+        return response()->json(new TravelOrderResource($travelOrder));
     }
 
-    public function update(Request $request, $id)
+    public function update(UpdateTravelOrderRequest $request, TravelOrder $travelOrder): JsonResponse
     {
-        $user = auth()->user();
+        $this->authorize('update', $travelOrder);
 
-        $query = TravelOrder::query();
-        if (!$user->is_admin) {
-            $query->where('user_id', $user->id);
+        if ($travelOrder->status !== 'solicitado') {
+            throw new OrderCannotBeUpdatedException();
         }
 
-        $order = $query->findOrFail($id);
-
-        if ($order->status !== 'solicitado') {
-            return response()->json([
-                'error' => 'Cannot update order that is not in requested status'
-            ], 422);
-        }
-
-        $validator = Validator::make($request->all(), [
-            'requester_name' => 'sometimes|required|string|max:255',
-            'destination' => 'sometimes|required|string|max:255',
-            'departure_date' => 'sometimes|required|date|after_or_equal:today',
-            'return_date' => 'sometimes|required|date|after:departure_date',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors(), 422);
-        }
-
-        $order->update($request->only([
-            'requester_name',
-            'destination',
-            'departure_date',
-            'return_date'
-        ]));
+        $this->repository->update($travelOrder, $request->validated());
 
         return response()->json([
-            'message' => 'Travel order updated successfully',
-            'data' => $order
+            'message' => 'Pedido de viagem atualizado com sucesso',
+            'data' => new TravelOrderResource($travelOrder->fresh())
         ]);
     }
 
-    public function destroy($id)
+    public function destroy(TravelOrder $travelOrder): JsonResponse
     {
-        $user = auth()->user();
+        $this->authorize('delete', $travelOrder);
 
-        $query = TravelOrder::query();
-        if (!$user->is_admin) {
-            $query->where('user_id', $user->id);
+        if (!$travelOrder->canBeCancelled()) {
+            throw new OrderCannotBeCancelledException();
         }
 
-        $order = $query->findOrFail($id);
-
-        if (!$order->canBeCancelled()) {
-            return response()->json([
-                'error' => 'Can only delete orders with status "solicitado"'
-            ], 422);
-        }
-
-        $order->delete();
+        $this->repository->delete($travelOrder);
 
         return response()->json([
-            'message' => 'Travel order deleted successfully'
+            'message' => 'Pedido de viagem excluído com sucesso'
         ]);
     }
 
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(UpdateStatusRequest $request, TravelOrder $travelOrder): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'status' => 'required|in:aprovado,cancelado',
-        ]);
+        $this->authorize('updateStatus', $travelOrder);
 
-        if ($validator->fails()) {
-            return response()->json($validator->errors(), 422);
-        }
-
-        $result = $this->travelOrderService->updateStatus($id, $request->status, auth()->user());
-
-        if (!$result['success']) {
-            return response()->json(['error' => $result['message']], $result['code']);
-        }
+        $this->service->updateStatus(
+            $travelOrder,
+            $request->input('status')
+        );
 
         return response()->json([
-            'message' => $result['message'],
-            'data' => $result['order']
+            'message' => 'Status do pedido atualizado com sucesso',
+            'data' => new TravelOrderResource($travelOrder->fresh())
         ]);
     }
 }

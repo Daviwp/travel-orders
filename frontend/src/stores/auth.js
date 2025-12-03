@@ -47,11 +47,17 @@ export const useAuthStore = defineStore("auth", () => {
     try {
       const response = await api.get("/me");
       user.value = response.data;
+      localStorage.setItem("user", JSON.stringify(response.data));
       return response.data;
     } catch (error) {
       clearAuth();
       throw error;
     }
+  };
+
+  const updateUser = (userData) => {
+    user.value = userData;
+    localStorage.setItem("user", JSON.stringify(userData));
   };
 
   const init = () => {
@@ -72,5 +78,6 @@ export const useAuthStore = defineStore("auth", () => {
     register,
     logout,
     fetchUser,
+    updateUser,
   };
 });

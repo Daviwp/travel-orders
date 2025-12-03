@@ -22,23 +22,15 @@
       <!-- Header -->
       <div class="flex items-center justify-between px-4 py-3 border-b">
         <h3 class="text-lg font-semibold text-gray-900">Notificações</h3>
-        <div class="flex items-center gap-2">
-          <button
-            v-if="unreadCount > 0"
-            @click.stop="markAllAsRead"
-            class="text-sm text-blue-600 hover:text-blue-700 font-medium"
-          >
-            Marcar todas como lidas
-          </button>
-          <button
-            v-if="notifications.length > 0"
-            @click.stop="clearAll"
-            class="text-sm text-red-600 hover:text-red-700 font-medium"
-            title="Limpar todas as notificações"
-          >
-            Limpar tudo
-          </button>
-        </div>
+        <button
+          v-if="notifications.length > 0"
+          @click.stop="clearAll"
+          class="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
+          title="Limpar todas as notificações"
+        >
+          <X class="w-4 h-4" />
+          Limpar tudo
+        </button>
       </div>
 
       <!-- Lista de Notificações -->

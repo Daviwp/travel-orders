@@ -41,12 +41,14 @@ export function useToast() {
     }
   };
 
-  const success = (title, message = "") => {
-    return showToast({ type: "success", title, message });
+  const success = (message) => {
+    if (!message) return;
+    return showToast({ type: "success", title: "", message });
   };
 
-  const error = (title, message = "") => {
-    return showToast({ type: "error", title, message });
+  const error = (message) => {
+    if (!message) return;
+    return showToast({ type: "error", title: "", message });
   };
 
   const warning = (title, message = "") => {

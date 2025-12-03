@@ -156,6 +156,7 @@
 <script setup>
 import { ref, computed } from "vue";
 import { useTravelOrderStore } from "../stores/travelOrder";
+import { getErrorMessage } from "../utils/errors";
 import {
   X,
   Send,
@@ -185,32 +186,16 @@ const today = computed(() => {
   return new Date().toISOString().split("T")[0];
 });
 
-// Traduções de mensagens de erro
-const errorMessages = {
-  "The destination field is required.": "O campo destino é obrigatório.",
-  "The departure date field is required.":
-    "O campo data de partida é obrigatório.",
-  "The return date field is required.":
-    "O campo data de retorno é obrigatório.",
-  "The return date must be after departure date.":
-    "A data de retorno deve ser posterior à data de partida.",
-  "Network Error": "Erro de conexão. Verifique sua internet.",
-};
-
 const handleSubmit = async () => {
   loading.value = true;
   error.value = null;
 
   try {
-    await travelOrderStore.createOrder(form.value);
-    emit("created");
+    const response = await travelOrderStore.createOrder(form.value);
+    emit("created", response);
   } catch (err) {
-    const errorMsg =
-      err.response?.data?.message || err.response?.data?.error || err.message;
-    error.value =
-      errorMessages[errorMsg] ||
-      errorMsg ||
-      "Erro ao criar pedido de viagem. Tente novamente.";
+    error.value = getErrorMessage(err);
+    // Não emite evento em caso de erro
   } finally {
     loading.value = false;
   }

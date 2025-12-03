@@ -278,6 +278,7 @@
 <script setup>
 import { ref } from "vue";
 import { useTravelOrderStore } from "../stores/travelOrder";
+import { getErrorMessage } from "../utils/errors";
 import {
   X,
   Send,
@@ -301,28 +302,18 @@ const newStatus = ref("");
 const loading = ref(false);
 const error = ref(null);
 
-// Traduções de mensagens de erro
-const errorMessages = {
-  Unauthorized: "Você não tem permissão para atualizar este status.",
-  "Travel order not found": "Pedido de viagem não encontrado.",
-  "Invalid status": "Status inválido.",
-  "Network Error": "Erro de conexão. Verifique sua internet.",
-};
-
 const handleSubmit = async () => {
   loading.value = true;
   error.value = null;
 
   try {
-    await travelOrderStore.updateOrderStatus(props.order.id, newStatus.value);
-    emit("updated");
+    const response = await travelOrderStore.updateOrderStatus(
+      props.order.id,
+      newStatus.value
+    );
+    emit("updated", response);
   } catch (err) {
-    const errorMsg =
-      err.response?.data?.error || err.response?.data?.message || err.message;
-    error.value =
-      errorMessages[errorMsg] ||
-      errorMsg ||
-      "Erro ao atualizar status. Tente novamente.";
+    error.value = getErrorMessage(err);
   } finally {
     loading.value = false;
   }

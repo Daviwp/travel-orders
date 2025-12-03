@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\NotificationResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         $notifications = $request->user()
             ->notifications()
@@ -14,49 +16,51 @@ class NotificationController extends Controller
             ->get();
 
         return response()->json([
-            'notifications' => $notifications,
+            'notifications' => NotificationResource::collection($notifications),
             'unread_count' => $request->user()->unreadNotifications()->count()
         ]);
     }
 
-    public function markAsRead(Request $request, $id)
+    public function markAsRead(Request $request, string $id): JsonResponse
     {
         $notification = $request->user()
             ->notifications()
             ->where('id', $id)
             ->first();
 
-        if ($notification) {
-            $notification->markAsRead();
-            return response()->json(['message' => 'Notificação marcada como lida']);
+        if (!$notification) {
+            return response()->json(['message' => 'Notificação não encontrada'], 404);
         }
 
-        return response()->json(['message' => 'Notificação não encontrada'], 404);
+        $notification->markAsRead();
+
+        return response()->json(['message' => 'Notificação marcada como lida']);
     }
 
-    public function markAllAsRead(Request $request)
+    public function markAllAsRead(Request $request): JsonResponse
     {
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return response()->json(['message' => 'Todas as notificações foram marcadas como lidas']);
     }
 
-    public function delete(Request $request, $id)
+    public function delete(Request $request, string $id): JsonResponse
     {
         $notification = $request->user()
             ->notifications()
             ->where('id', $id)
             ->first();
 
-        if ($notification) {
-            $notification->delete();
-            return response()->json(['message' => 'Notificação excluída com sucesso']);
+        if (!$notification) {
+            return response()->json(['message' => 'Notificação não encontrada'], 404);
         }
 
-        return response()->json(['message' => 'Notificação não encontrada'], 404);
+        $notification->delete();
+
+        return response()->json(['message' => 'Notificação excluída com sucesso']);
     }
 
-    public function clearAll(Request $request)
+    public function clearAll(Request $request): JsonResponse
     {
         $request->user()->notifications()->delete();
 

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import api from "../services/api";
+import { getErrorMessage } from "../utils/errors";
 
 export const useTravelOrderStore = defineStore("travelOrder", () => {
   const orders = ref([]);
@@ -22,7 +23,7 @@ export const useTravelOrderStore = defineStore("travelOrder", () => {
       orders.value = response.data;
       return response.data;
     } catch (err) {
-      error.value = err.response?.data?.message || "Erro ao buscar pedidos";
+      error.value = getErrorMessage(err);
       throw err;
     } finally {
       loading.value = false;
@@ -37,7 +38,7 @@ export const useTravelOrderStore = defineStore("travelOrder", () => {
       orders.value.unshift(response.data.data);
       return response.data;
     } catch (err) {
-      error.value = err.response?.data?.message || "Erro ao criar pedido";
+      error.value = getErrorMessage(err);
       throw err;
     } finally {
       loading.value = false;
@@ -55,7 +56,7 @@ export const useTravelOrderStore = defineStore("travelOrder", () => {
       }
       return response.data;
     } catch (err) {
-      error.value = err.response?.data?.message || "Erro ao atualizar pedido";
+      error.value = getErrorMessage(err);
       throw err;
     } finally {
       loading.value = false;
@@ -75,7 +76,7 @@ export const useTravelOrderStore = defineStore("travelOrder", () => {
       }
       return response.data;
     } catch (err) {
-      error.value = err.response?.data?.message || "Erro ao atualizar status";
+      error.value = getErrorMessage(err);
       throw err;
     } finally {
       loading.value = false;
@@ -86,10 +87,11 @@ export const useTravelOrderStore = defineStore("travelOrder", () => {
     loading.value = true;
     error.value = null;
     try {
-      await api.delete(`/travel-orders/${id}`);
+      const response = await api.delete(`/travel-orders/${id}`);
       orders.value = orders.value.filter((o) => o.id !== id);
+      return response.data;
     } catch (err) {
-      error.value = err.response?.data?.message || "Erro ao excluir pedido";
+      error.value = getErrorMessage(err);
       throw err;
     } finally {
       loading.value = false;
