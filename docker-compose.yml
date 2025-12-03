@@ -1,0 +1,63 @@
+services:
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: travel-orders-backend-php
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+    networks:
+      - travel-orders
+
+  nginx:
+    image: nginx:alpine
+    container_name: travel-orders-backend-nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./backend:/var/www
+      - ./docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - travel-orders
+
+  db:
+    image: mariadb:11
+    container_name: travel-orders-mariadb
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: travel_orders
+      MYSQL_USER: travel_user
+      MYSQL_PASSWORD: travel_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - travel-orders
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: travel-orders-frontend-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html
+    networks:
+      - travel-orders
+    depends_on:
+      - app
+
+networks:
+  travel-orders:
+    driver: bridge
+
+volumes:
+  dbdata:
+    driver: local
